@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>你的电脑能跑多大的模型？｜试作型muse</title>
+<style>
+  :root{
+    --bg:#FAF5EC; --card:#FFFDF7; --ink:#2E261E; --sub:#6E6252;
+    --line:#E5DCC8; --red:#B3402A; --blue:#2F5D8A; --purple:#6B4E9E;
+    --green:#2E7D46; --amber:#B07C1F; --grey:#8A8172;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; line-height:1.65; padding:20px 14px 40px;}
+  .wrap{max-width:860px; margin:0 auto;}
+  h1{font-size:26px; line-height:1.35; margin-bottom:6px;}
+  h2{font-size:19px; margin:26px 0 10px; padding-left:10px; border-left:5px solid var(--red);}
+  h3{font-size:16px; margin:14px 0 6px;}
+  p.lead{color:var(--sub); font-size:14px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:12px 0; box-shadow:0 1px 3px rgba(90,70,40,.06);}
+  .badge{display:inline-block; font-size:11px; font-weight:700; padding:0 6px; border-radius:4px; vertical-align:2px; margin-right:4px; white-space:nowrap;}
+  .b-test{color:var(--red); border:1.5px solid var(--red); transform:rotate(-2deg);}
+  .b-doc{color:var(--blue); border:1.5px solid var(--blue);}
+  .b-est{color:var(--purple); border:1.5px dashed var(--purple);}
+  .legend{font-size:13px; color:var(--sub);}
+  .legend div{margin:3px 0;}
+  /* 输入区 */
+  .ctl{margin:14px 0;}
+  .ctl label{display:flex; justify-content:space-between; font-weight:600; font-size:15px;}
+  .ctl input[type=range]{width:100%; accent-color:var(--red); height:28px;}
+  .ctl input[type=number]{width:84px; padding:4px 6px; font-size:15px; border:1px solid var(--line); border-radius:6px; background:#fff;}
+  .row-flex{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  .chk{font-size:14px; font-weight:600;}
+  .radio-group{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;}
+  .radio-group label{border:1.5px solid var(--line); border-radius:999px; padding:5px 14px; font-size:14px; cursor:pointer; background:#fff;}
+  .radio-group input{display:none;}
+  .radio-group label.on{border-color:var(--red); color:var(--red); font-weight:700;}
+  .hint{font-size:12.5px; color:var(--sub);}
+  /* 裁决 */
+  #verdict-card{border:2px solid var(--red); background:#FFF9F0;}
+  #headline{font-size:19px; font-weight:800; line-height:1.55;}
+  #subline{margin-top:8px; font-size:14.5px;}
+  #diskwarn{margin-top:8px; color:var(--red); font-weight:700; font-size:14px; display:none;}
+  /* 档位表 */
+  .tier{border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; background:var(--card);}
+  .tier-head{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;}
+  .tier-name{font-weight:800; font-size:16px;}
+  .tier-meta{font-size:13px; color:var(--sub);}
+  .v{font-weight:800; font-size:15px; padding:2px 12px; border-radius:999px; color:#fff; white-space:nowrap;}
+  .v2{background:var(--green);} .v1{background:var(--amber);} .v0{background:var(--grey);}
+  .tier-basis{font-size:13.5px; margin-top:6px;}
+  .tier-notes{font-size:13px; color:var(--sub); margin-top:4px;}
+  .tier-notes div{margin:2px 0;}
+  /* 通用表 */
+  table{width:100%; border-collapse:collapse; font-size:13.5px;}
+  th,td{border:1px solid var(--line); padding:7px 8px; text-align:center;}
+  th{background:#F3EBD9;}
+  td:first-child{font-weight:700;}
+  .mini{font-size:12px; padding:1px 8px;}
+  /* 对照卡 */
+  .vs{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media (max-width:620px){ .vs{grid-template-columns:1fr;} h1{font-size:22px;} }
+  .vs .col{border:1px solid var(--line); border-radius:10px; padding:12px; background:#fff;}
+  .vs .col.bad{border-color:#D9B4A8; background:#FDF3EF;}
+  ul{padding-left:20px; font-size:14px;}
+  li{margin:5px 0;}
+  .q-item{margin:10px 0; font-size:14.5px;}
+  .q-item b{font-size:15px;}
+  footer{margin-top:34px; padding-top:14px; border-top:1px solid var(--line); font-size:12.5px; color:var(--sub); text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>你的电脑能跑多大的模型？</h1>
+<p class="lead">填您这台机器的配置，下面立刻给裁决：能舒服跑到哪一档、哪档要拼条件、哪档别想。配套 B 站 EP02《千问4「18G 能跑」检验》。</p>
+
+<div class="card legend">
+  <div><span class="badge b-test">亲测</span>我们在 Kaggle（双 T4）上真跑出来的结果，有日志。</div>
+  <div><span class="badge b-doc">资料</span>发布方（Unsloth）公布的口径，我们核对过原文，但没在家用机上实跑。</div>
+  <div><span class="badge b-est">估算</span>按公式推算的数，<b>不是实测</b>，只用来定大致档位。</div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">您的配置</h3>
+  <div class="ctl">
+    <label>内存（RAM） <span><input type="number" id="ram-num" min="4" max="128" step="1" value="16"> GB</span></label>
+    <input type="range" id="ram" min="4" max="128" step="1" value="16">
+  </div>
+  <div class="ctl">
+    <label>显存（独立显卡） <span><input type="number" id="vram-num" min="0" max="48" step="1" value="0"> GB</span></label>
+    <input type="range" id="vram" min="0" max="48" step="1" value="0">
+    <div class="hint">没有独立显卡就填 0。填的是显卡标称容量；实际可用会比标称少一点（我们亲测的 16GB 级卡实际可用 15,360 MiB ≈ 15.0 GiB）。</div>
+  </div>
+  <div class="ctl row-flex">
+    <input type="checkbox" id="unified" style="width:18px;height:18px;">
+    <label for="unified" class="chk">核显 / 苹果统一内存（内存和显存是一个池子）</label>
+  </div>
+  <div class="hint" id="unified-hint" style="display:none;">已按统一内存合并计算：只看内存总量，显存输入已停用。</div>
+  <div class="ctl">
+    <label>硬盘可用空间 <span><input type="number" id="disk-num" min="10" max="2000" step="10" value="100"> GB</span></label>
+    <input type="range" id="disk" min="10" max="1000" step="10" value="100">
+    <div class="hint">模型文件先得装得下硬盘，才谈得上跑。建议 SSD：混合方案要频繁从硬盘读数据。</div>
+  </div>
+  <div class="ctl">
+    <label style="display:block;">主要用途</label>
+    <div class="radio-group" id="purpose">
+      <label class="on"><input type="radio" name="purpose" value="chat" checked>聊天问答</label>
+      <label><input type="radio" name="purpose" value="long">长文处理</label>
+      <label><input type="radio" name="purpose" value="code">写代码</label>
+    </div>
+    <div class="hint">用途会影响判定松紧：长文吃上下文（KV 缓存），写代码对低比特的质量损失更敏感。</div>
+  </div>
+</div>
+
+<div class="card" id="verdict-card">
+  <div class="hint" style="margin-bottom:4px;">裁决（先说结论）</div>
+  <div id="headline"></div>
+  <div id="subline"></div>
+  <div id="diskwarn"></div>
+</div>
+
+<h2>Qwen4-35B-A3B 专区（EP02 检验对象）</h2>
+<p class="lead">这是个特殊的模型：35B 主参数（MoE，每 token 只激活约 3B）＋约 20B 的 engram 嵌入表＋约 2B MTP 模块。engram 那 11.52 GB 可以留在 SSD 不进内存——这是它能「低配能跑」的全部秘密，也是判定必须分开算的原因。<span class="badge b-doc">资料</span>模型构成据官方模型卡。</p>
+<div id="tiers"></div>
+
+<div class="card">
+  <h3 style="margin-top:0;">「18G 能跑」的真相</h3>
+  <div class="vs">
+    <div class="col">
+      <b>发布方实际给的条件</b><span class="badge b-doc">资料</span>
+      <ul>
+        <li>只限 <b>UD-IQ3_XXS</b> 这一档（3-bit）；</li>
+        <li>18 GB 指<b>总内存</b>的起始值；</li>
+        <li>engram 必须<b>留在 SSD</b>，不进内存；</li>
+        <li>上下文必须<b>设短</b>。</li>
+      </ul>
+    </div>
+    <div class="col bad">
+      <b>常见误读</b>
+      <ul>
+        <li>把「18 GB 总内存」听成「18 GB 显存」——两条完全不同的路；</li>
+        <li>以为随便一台 18 GB 机器就能跑——省掉 engram 上 SSD 和短上下文两个前提，结论就不成立；</li>
+        <li>把「文件 28.7 GB」当成「需要 28.7 GB 内存」——下载体积、内存需求、显存需求是三个不同的数；</li>
+        <li>把 24 GB 当成 3-bit 的门槛——24 GB 是发布方给 <b>4-bit（IQ4_XS）</b>的推荐起点，和 3-bit 那套不是一回事。</li>
+      </ul>
+    </div>
+  </div>
+  <p style="font-size:14px; margin-top:10px;"><span class="badge b-test">亲测</span>我们走的是另一条路——显存全量加载：单张 16 GB 级显卡（可用 15,360 MiB）装 IQ3_XXS 时，权重缓冲要 15,669.95 MiB，<b>差约 310 MB 装不下</b>；换双卡切分才跑通。所以「18G 能跑」在显存这条路上不成立，在内存＋SSD 那条路上按发布方条件成立——别把两条路混成一句。</p>
+</div>
+
+<h2>通用模型对照表</h2>
+<p class="lead"><span class="badge b-est">估算</span>以下全部是公式估算、<b>非实测</b>：权重体积 ≈ 参数量 × 每参数字节数（Q4 取 0.6，实际约 0.55–0.65；Q8 取 1.05；FP16 取 2.1）。实际还要加 KV 缓存和运行时开销，所以「建议配置」都留了余量。35B 这一行按普通稠密模型估算；Qwen4 是 MoE＋engram 的特殊结构，以上面专区为准。</p>
+<div class="card" style="padding:8px;">
+<table>
+  <thead><tr><th>模型级别</th><th>Q4 体积</th><th>Q8 体积</th><th>建议显存<br>（全量）</th><th>建议内存<br>（混合）</th><th>您这台 Q4</th><th>您这台 Q8</th></tr></thead>
+  <tbody id="gentable"></tbody>
+</table>
+</div>
+
+<h2>上手测三件事</h2>
+<div class="card">
+  <p class="q-item"><b>1. 能否加载</b>——运行器不报错、显存/内存没爆、没被系统杀掉。装不下就降一档量化，或改走内存＋SSD 混合，别硬撑。</p>
+  <p class="q-item"><b>2. 等多久出第一个字</b>——从提问到吐出第一个 token 的等待（首字延迟）。长提示词、高上下文时这一步最熬人；它和后面的生成速度是两回事。</p>
+  <p class="q-item"><b>3. 能不能完整做完</b>——拿您真要做的一件短任务从头跑到尾，看它能不能完整交付。<span class="badge b-test">亲测</span>思考型模型有个坑：生成长度给太短，额度会被「思考过程」占满，正式回答刚开头就被截断——我们测 IQ3_XXS 时 -n 200 就遇到了（思考占约 180），把生成长度给够（-n 1024）才拿到完整回答。</p>
+</div>
+
+<h2>有什么问题（先知道，再决定）</h2>
+<div class="card">
+  <p class="q-item"><span class="badge b-doc">资料</span><b>低比特质量下降。</b>比特越低丢得越多：1-bit（IQ1_S）发布方判定表里直接标注「质量损失极大」；2-bit 能用但别期待太多；写代码用途建议从 Q4 起步。</p>
+  <p class="q-item"><span class="badge b-test">亲测</span><b>思考额度被占满。</b>同上：-n 200 时思考占约 180 个 token，回答被截断。对策：生成长度给够，别只看「能生成」就下结论。</p>
+  <p class="q-item"><span class="badge b-test">亲测</span><b>速度别只看一个数。</b>同一档、同一台机器、只是生成长度不同，我们测出 IQ3_XXS 双卡 26.3 与 8.2 tok/s 两轮结果（原因未查明）。网上任何单点速度数字，都要问一句：在什么配置、什么长度下测的。</p>
+  <p class="q-item"><span class="badge b-test">亲测</span><b>偶有英文词混入。</b>低比特档回答里混进过「nearby」「including」这类英文词，小瑕疵，不影响理解，但说明低比特确实在丢东西。</p>
+  <p class="q-item"><b>文件体积 ≠ 运行占用。</b>下载体积、内存需求、显存需求是三个数：IQ3_XXS 文件 28.7 GB，内存路径起始值 17.2 GB，显存主体又要约 16–17 GB。只看一个数必然判断错。</p>
+  <p class="q-item"><b>上下文越长，越吃内存、越慢。</b>KV 缓存随上下文长度涨；判定表和发布方口径都是<b>短上下文</b>，长文用途请按本页收紧后的判定看，别照搬。</p>
+  <p class="q-item"><b>笔记本散热降频。</b>通用提醒：长时间满载推理会触发降频，速度比刚开机时低，这是硬件行为，不是模型的问题。</p>
+</div>
+
+<h2>部署条件</h2>
+<div class="card">
+  <ul>
+    <li><b>格式与运行器：</b>下载 GGUF 格式权重，用 llama.cpp 这类运行器加载。<span class="badge b-test">亲测</span>我们用的就是 llama.cpp 官方预编译版（b13045）。</li>
+    <li><b>硬盘：</b>可用空间 ≥ 文件体积再加余量（下载、解压、缓存都要地方）；混合方案频繁读盘，请用 SSD，别用机械硬盘。</li>
+    <li><b>engram / SSD 方案的前提：</b>仅限 Qwen4 这类带 engram 表的模型——把那 11.52 GB 的分片留在 SSD（llama.cpp 用参数把 token 嵌入层指定到 CPU/SSD 路径），同时满足内存起始值、上下文设短，三个条件缺一不可。<span class="badge b-doc">资料</span></li>
+    <li><b>双卡切分是什么：</b>把权重摊到两张显卡上装（llama.cpp 的 --tensor-split）。<span class="badge b-test">亲测</span>IQ3_XXS 双 T4 切分后两卡各占约 7,865 / 8,783 MiB——单卡装不下的，分两张卡就装下了；代价是两卡之间要通信，速度不等于单卡同总显存。</li>
+    <li><b>核显 / 苹果统一内存：</b>内存和显存共用一个池子，总量够就能跑，但系统也要占一份，判定时已按总量留了开销。</li>
+  </ul>
+</div>
+
+<footer>
+  试作型muse 出品 · 数据来源与口径见随附说明（README）· 亲测数据为 Kaggle T4 x2 环境，不等于您的机器实测<br>
+  本工具离线运行，不收集、不上传您的任何输入。
+</footer>
+</div>
+
+<script id="logic">
+/* ===== 纯判定逻辑（无 DOM 依赖，可独立自检） =====
+数据出处：
+- file / ramReq / vramReq / a8..a32 判定列：verify-lab/b9-table/qwen4-config-table.md
+（file 为 HF 逐文件实测求和；ramReq 为 Unsloth 口径起始值，engram 留 SSD＋短上下文；
+vramReq 为 engram 在 CPU 时的主体显存需求；a8/a16/a24/a32 为判定表四档结论）
+- 亲测注记：ep02/kaggle-results.md（Kaggle T4 x2）
+verdict: 0=跑不了 1=可尝试 2=能跑 */
+var TIERS = [
+{name:'UD-IQ1_S', bit:'1-bit', file:21.3, ramReq:9.8, vramReq:10, a8:0,a16:1,a24:2,a32:2},
+{name:'UD-IQ2_XXS',bit:'2-bit', file:23.4, ramReq:11.9, vramReq:12, a8:0,a16:1,a24:2,a32:2, tested:true},
+{name:'UD-IQ2_M', bit:'2-bit 大', file:26.6, ramReq:16.2, vramReq:15, a8:0,a16:0,a24:2,a32:2},
+{name:'UD-IQ3_XXS',bit:'3-bit', file:28.7, ramReq:17.2, vramReq:17, a8:0,a16:0,a24:2,a32:2, tested:true},
+{name:'UD-IQ4_XS', bit:'4-bit', file:32.0, ramReq:20.5, vramReq:20, a8:0,a16:0,a24:2,a32:2},
+{name:'UD-Q4_K_M', bit:'4-bit', file:35.2, ramReq:23.7, vramReq:24, a8:0,a16:0,a24:1,a32:2, est:true},
+{name:'UD-Q4_K_XL',bit:'4-bit 大', file:36.2, ramReq:24.7, vramReq:25, a8:0,a16:0,a24:0,a32:2},
+{name:'UD-Q5_K_M', bit:'5-bit', file:42.4, ramReq:27.0, vramReq:27, a8:0,a16:0,a24:0,a32:2, est:true},
+{name:'UD-Q6_K', bit:'6-bit', file:51.0, ramReq:29.2, vramReq:29, a8:0,a16:0,a24:0,a32:1},
+{name:'Q8_0', bit:'8-bit', file:60.0, ramReq:40.5, vramReq:38, a8:0,a16:0,a24:0,a32:0},
+{name:'BF16', bit:'全量', file:112.8, ramReq:110, vramReq:999,a8:0,a16:0,a24:0,a32:0}
+];
+function memVerdict(t, ram){
+if(t.name==='Q8_0') return ram>=48? 2: 0; /* 判定表注：Q8 需 48GB+ */
+var v;
+if(ram>=32) v=t.a32; else if(ram>=24) v=t.a24; else if(ram>=16) v=t.a16; else v=t.a8;
+if(v===0 && ram>=t.ramReq+0.5) v=1; /* 介于两档规格之间、已过起始值：给可尝试 */
+if(v===1 && ram>=t.ramReq+7) v=2; /* 余量充足时由可尝试升为能跑 */
+return v;
+}
+function vramVerdict(t, vram, ram){
+if(vram>=t.file*1.1) return {v:2, path:'显存全量装入', tag:'估算', pri:3};
+if(vram>=t.vramReq) return {v:2, path:'主体进显存＋engram 留内存/SSD', tag:'资料', pri:2};
+if(vram>=t.vramReq*0.6 && ram>=t.ramReq-4) return {v:1, path:'显存＋内存部分卸载', tag:'估算', pri:1};
+return {v:0, path:'', tag:'', pri:0};
+}
+function tierVerdict(t, inp){
+var notes=[];
+if(t.name==='UD-IQ1_S') notes.push('1-bit 质量损失极大：能装下 ≠ 好用。');
+if(t.est) notes.push('本档内存起始值是按发布方 bit 级区间推算的，属，非发布方逐档公布值。');
+if(t.name==='BF16') notes.push('GGUF 版 112.8 GB；官方 safetensors 版 113.6 GB。');
+if(inp.disk < t.file){
+notes.unshift('硬盘可用空间 ' + inp.disk + ' GB ＜ 文件 ' + t.file + ' GB，文件都装不下。');
+return {v:0, path:'—', tag:'', notes:notes};
+}
+var cands=[];
+if(inp.unified){
+cands.push({v:memVerdict(t, inp.ram), path:'统一内存池（内存即显存）走内存＋SSD 路径', tag:'资料', pri:1});
+}else{
+cands.push({v:memVerdict(t, inp.ram), path:'内存＋SSD 混合（engram 留 SSD、短上下文）', tag:'资料', pri:1});
+if(inp.vram>0){
+var vv=vramVerdict(t, inp.vram, inp.ram);
+if(vv.v>0) cands.push(vv);
+}
+}
+cands.sort(function(a,b){ return (b.v-a.v) || (b.pri-a.pri);});
+var best=cands[0];
+if(inp.purpose==='long' && best.v===2 &&!(best.path==='显存全量装入' && inp.vram>=t.file*1.3)){
+best={v:1, path:best.path, tag:best.tag, pri:best.pri};
+notes.push('长文用途收紧：本档判定口径是短上下文，上下文拉长后 KV 缓存明显变大，降为「可尝试」，请留足余量或降一档。');
+}
+if(t.name==='UD-IQ3_XXS' &&!inp.unified && inp.vram>0 && inp.vram<17.2){
+notes.push('单张 16 GB 级显卡（可用显存 15,360 MiB）装不下这一档：权重缓冲需 15,669.95 MiB，差约 310 MB，KV 挪去内存也救不了；双卡切分实测可跑，生成 26.3 tok/s（-n 200）/ 8.2 tok/s（-n 1024）。');
+}
+if(t.name==='UD-IQ3_XXS'){
+notes.push('双卡切分时两卡显存峰值约 7,865 / 8,783 MiB，回答在 -n 1024 下完整。');
+}
+if(t.name==='UD-IQ2_XXS'){
+notes.push('Kaggle 双 T4 分载跑通：生成 35.7 tok/s（-n 200）/ 26.9 tok/s（-n 1024），回答完整。此为双卡环境数据，单卡以本页路径判定为准。');
+}
+return {v:best.v, path:best.path, tag:best.tag, notes:notes};
+}
+var GEN_SIZES=[7,8,14,32,35];
+function genSize(params, q){ return params * (q==='Q4'? 0.6: 1.05);}
+function genVerdict(size, inp){
+if(inp.disk < size) return 0;
+if(inp.unified){
+if(inp.ram>=size+5) return 2;
+if(inp.ram>=size+2) return 1;
+return 0;
+}
+if(inp.vram>=size*1.2) return 2;
+if(inp.ram>=size+5) return 2;
+if(inp.vram>=size*0.75 && inp.ram>=size) return 1;
+if(inp.ram>=size+2) return 1;
+return 0;
+}
+function tierIndex(t){ for(var i=0;i<TIERS.length;i++) if(TIERS[i]===t) return i; return -1;}
+function headline(inp, trs, genQ4){
+var comfort=null, tryT=null, i, r;
+for(i=trs.length-1;i>=0;i--){ if(trs[i].r.v===2){ comfort=trs[i].t; break;}}
+for(i=trs.length-1;i>=0;i--){ if(trs[i].r.v===1){ tryT=trs[i].t; break;}}
+var parts=[];
+if(comfort){
+parts.push('Qwen4-35B-A3B 舒服跑到 ' + comfort.name + '（' + comfort.bit + '）');
+if(tryT && tierIndex(tryT)>tierIndex(comfort)) parts.push(tryT.name + ' 要拼条件、可尝试');
+}else if(tryT){
+parts.push('Qwen4-35B-A3B 没有能舒服跑的档，最高 ' + tryT.name + '（' + tryT.bit + '）可尝试，已是临界');
+}else{
+parts.push('Qwen4-35B-A3B 这一档先别想');
+}
+var topViable = (tryT && (!comfort || tierIndex(tryT)>tierIndex(comfort))) ? tryT : comfort;
+if(topViable && tierIndex(topViable)<TIERS.length-1) parts.push('再往上（' + TIERS[tierIndex(topViable)+1].name + ' 起）别想');
+var g2=null, g1=null;
+for(i=genQ4.length-1;i>=0;i--){ if(genQ4[i].v===2){ g2=genQ4[i]; break;}}
+for(i=genQ4.length-1;i>=0;i--){ if(genQ4[i].v===1){ g1=genQ4[i]; break;}}
+var sub;
+if(g2) sub='通用模型（估算）：' + g2.size + 'B 级 Q4 可以日常跑' + (g1 && g1.size>g2.size? '，' + g1.size + 'B 级 Q4 可尝试': '') + '。';
+else if(g1) sub='通用模型（估算）：最高 ' + g1.size + 'B 级 Q4 可尝试，没有能舒服跑的。';
+else sub='通用模型（估算）：7B 级 Q4 也够呛，先升级内存再谈本地大模型。';
+if(inp.purpose==='code') sub+=' 写代码用途提醒：低比特质量下降更明显，建议从 Q4 档起步，别碰 1–2 bit。';
+if(inp.purpose==='long') sub+=' 长文用途提醒：以上判定已按长上下文收紧，KV 缓存的余量别省。';
+return {main:parts.join('；') + '。', sub:sub};
+}
+</script>
+
+<script>
+/* ===== 界面渲染 ===== */
+var $=function(id){ return document.getElementById(id);};
+var VLABEL=['跑不了','可尝试','能跑'];
+var VTAG={'亲测':'b-test','资料':'b-doc','估算':'b-est'};
+function badge(tag){ return tag? '<span class="badge '+VTAG[tag]+'">'+tag+'</span>': '';}
+function readInput(){
+return {
+ram: parseFloat($('ram').value)||0,
+vram: $('unified').checked? 0: (parseFloat($('vram').value)||0),
+disk: parseFloat($('disk').value)||0,
+unified: $('unified').checked,
+purpose: document.querySelector('input[name=purpose]:checked').value
+};
+}
+function render(){
+var inp=readInput();
+$('unified-hint').style.display = inp.unified? 'block': 'none';
+$('vram').disabled = inp.unified; $('vram-num').disabled = inp.unified;
+var trs = TIERS.map(function(t){ return {t:t, r:tierVerdict(t, inp)};});
+var genQ4 = GEN_SIZES.map(function(s){ return {size:s, v:genVerdict(genSize(s,'Q4'), inp)};});
+var h = headline(inp, trs, genQ4);
+$('headline').textContent = h.main;
+$('subline').textContent = h.sub;
+var dw = $('diskwarn');
+if(inp.disk < 21.3){ dw.style.display='block'; dw.textContent='提醒：硬盘可用空间连最小档（IQ1_S，21.3 GB）的文件都装不下，先清空间或换盘。';}
+else dw.style.display='none';
+
+$('tiers').innerHTML = trs.map(function(x){
+var t=x.t, r=x.r;
+var basis = '文件 ' + t.file + ' GB · 内存路径起始 ' + t.ramReq + ' GB' + badge('资料')
++ ' · 显存主体约 ' + (t.vramReq>=999?'—':t.vramReq) + ' GB' + badge('资料')
++ '<br>判定路径：' + r.path + (r.tag?badge(r.tag):'');
+var notes = r.notes.map(function(n){ return '<div>'+n+'</div>';}).join('');
+return '<div class="tier"><div class="tier-head"><span class="tier-name">'+t.name
++ ' <span class="tier-meta">'+t.bit+' · 下载 '+t.file+' GB</span></span>'
++ '<span class="v v'+r.v+'">'+VLABEL[r.v]+'</span></div>'
++ '<div class="tier-basis">'+basis+'</div>'
++ (notes? '<div class="tier-notes">'+notes+'</div>': '')
++ '</div>';
+}).join('');
+
+$('gentable').innerHTML = GEN_SIZES.map(function(s){
+var q4=genSize(s,'Q4'), q8=genSize(s,'Q8');
+var v4=genVerdict(q4, inp), v8=genVerdict(q8, inp);
+return '<tr><td>'+s+'B</td><td>'+q4.toFixed(1)+' GB</td><td>'+q8.toFixed(1)+' GB</td>'
++ '<td>约 '+(q4*1.2).toFixed(0)+' GB</td><td>约 '+(q4+5).toFixed(0)+' GB 起</td>'
++ '<td><span class="v mini v'+v4+'">'+VLABEL[v4]+'</span></td>'
++ '<td><span class="v mini v'+v8+'">'+VLABEL[v8]+'</span></td></tr>';
+}).join('');
+}
+function bindPair(rangeId, numId){
+var r=$(rangeId), n=$(numId);
+r.addEventListener('input', function(){ n.value=r.value; render();});
+n.addEventListener('input', function(){ if(n.value!==''){ r.value=n.value;} render();});
+}
+bindPair('ram','ram-num'); bindPair('vram','vram-num'); bindPair('disk','disk-num');
+$('unified').addEventListener('change', render);
+document.querySelectorAll('input[name=purpose]').forEach(function(el){
+el.addEventListener('change', function(){
+document.querySelectorAll('#purpose label').forEach(function(l){ l.classList.remove('on');});
+el.closest('label').classList.add('on');
+render();
+});
+});
+render();
+</script>
+</body>
+</html>
