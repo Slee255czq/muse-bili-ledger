@@ -161,7 +161,7 @@ INTEGRATED_HINT = re.compile(
 
 def main():
     print("=== 本机配置检测（只读本机，不联网、不上传）===")
-    result = {}   # 工具页参数：ram / vram / disk / unified
+    result = {}   # 工具页参数：ram / vram / diskBytes / unified
     missing = []  # (项目, 手填建议)
 
     # 内存
@@ -206,11 +206,14 @@ def main():
     if unified is not None:
         result["unified"] = unified
 
-    # 硬盘：工具所在盘的可用空间
+    # 硬盘：工具所在盘的可用空间——直接传精确字节数，不先换算成 GB 取整
+    # （网页按字节与文件体积比较；GB 取整会让 29,000,000,000 字节的盘被
+    # 当成 27 GB 判错。显示时再换算成十进制 GB 约数。）
     try:
         free_b = shutil.disk_usage(str(HERE)).free
-        result["disk"] = int(free_b // GIB)
-        print(f"硬盘可用空间（工具所在盘）：{result['disk']} GB")
+        result["diskBytes"] = int(free_b)
+        print(f"硬盘可用空间（工具所在盘）：约 {free_b / 1e9:.1f} GB"
+              f"（精确 {free_b} 字节，按字节传给工具页）")
     except Exception:
         missing.append(("硬盘可用空间", "看工具文件所在盘还剩多少 GB"))
 
@@ -237,7 +240,8 @@ def main():
     FILLED_PAGE.write_text(filled, encoding="utf-8")
 
     params = "&".join(
-        f"{k}={1 if k == 'unified' and v else 0 if k == 'unified' else v}"
+        f"{'diskbytes' if k == 'diskBytes' else k}="
+        f"{1 if k == 'unified' and v else 0 if k == 'unified' else v}"
         for k, v in result.items())
     print(f"\n已生成：{FILLED_PAGE}")
     print("正在用默认浏览器打开它（数值已填好，打开就是结果）……")

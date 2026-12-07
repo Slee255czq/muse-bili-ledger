@@ -75,12 +75,14 @@ if ($best) {
     $missing += '显存：未能读取。有独立显卡就填它的标称容量（如 16）；只有核显就填 0 并在工具页勾「核显/统一内存」'
 }
 
-# ---- 硬盘：工具所在盘的可用空间 ----
+# ---- 硬盘：工具所在盘的可用空间——直接传精确字节数，不先换算成 GB 取整
+# （网页按字节与文件体积比较；GB 取整会让 29,000,000,000 字节的盘被
+# 当成 27 GB 判错。显示时再换算成十进制 GB 约数。）
 $driveName = (Get-Item $here).PSDrive.Name
 $freeBytes = (Get-PSDrive -Name $driveName).Free
 if ($freeBytes) {
-    $prefill.disk = [int][math]::Floor($freeBytes / $GIB)
-    Write-Host ("硬盘可用空间（工具所在盘）：{0} GB" -f $prefill.disk)
+    $prefill.diskBytes = [int64]$freeBytes
+    Write-Host ("硬盘可用空间（工具所在盘）：约 {0} GB（精确 {1} 字节，按字节传给工具页）" -f ([math]::Round($freeBytes / 1e9, 1)), $freeBytes)
 } else {
     $missing += '硬盘可用空间：未能读取。查法：看工具文件所在盘还剩多少 GB'
 }

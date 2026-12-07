@@ -86,7 +86,7 @@
 <div class="card autofill">
   <h3 style="margin-top:0;">不想手填？让检测脚本帮您读</h3>
   <p style="font-size:14px;">先说清为什么本页不能自己读：网页在浏览器里被关在一个「沙箱」里，看不到您电脑的真实内存、显存和硬盘——这是浏览器的安全规矩，所有网页都一样，不是我们偷懒。</p>
-  <p style="font-size:14px; margin-top:6px;">想要自动读配置，就用配套的检测脚本：它和本页在账本仓的同一文件夹（<code>ep02/tool/</code>）里，文件名 <code>detect.py</code>（通用）和 <code>detect.ps1</code>（Windows 专用）。把脚本和本页下载到同一个文件夹，在您自己电脑上运行它——它只读本机配置，不联网、不上传，读完会自动打开一份<b>已经填好您配置</b>的本页；个别项读不到它会明说，您再手填那一项就行。运行方法见同文件夹的 README「自动检测」一节。</p>
+  <p style="font-size:14px; margin-top:6px;">想要自动读配置，就用配套的检测脚本：它和本页在账本仓的同一文件夹（<code>ep02/tool/</code>）里，文件名 <code>detect.py</code>（通用）和 <code>detect.ps1</code>（Windows 专用）。把脚本和本页下载到同一个文件夹，在您自己电脑上运行它——它只读本机配置，不联网、不上传，读完会自动打开一份<b>已经填好您配置</b>的本页；个别项读不到它会明说，您再手填那一项就行。运行方法见同文件夹的 README「自动检测」一节。硬盘可用空间脚本直接按精确字节数传，不会因为换算成 GB 取整而判错。</p>
 </div>
 
 <div class="card">
@@ -109,6 +109,7 @@
     <label>硬盘可用空间 <span><input type="number" id="disk-num" min="10" max="2000" step="1" value="100"> GB</span></label>
     <input type="range" id="disk" min="10" max="1000" step="1" value="100">
     <div class="hint">模型文件先得装得下硬盘，才谈得上跑。建议 SSD：混合方案要频繁从硬盘读数据。</div>
+    <div class="hint" id="disk-note" style="display:none;"></div>
   </div>
   <div class="ctl">
     <label style="display:block;">主要用途</label>
@@ -208,7 +209,9 @@
 （file 为 HF 逐文件实测求和的 GB 口径；fileBytes 为亲测的两档精确字节数（其余档无精确字节，
 仅用 GB 口径比较，见代码注释）；ramReq 为 Unsloth 口径起始值，engram 留 SSD＋短上下文；
 vramReq 为 engram 在 CPU 时的主体显存需求；a8/a16/a24/a32 为判定表四档结论；
-空间比较一律按字节算：用户输入 GB × 1,000,000,000，与文件体积的 GB 口径一致）
+空间比较一律按字节算：有 diskBytes（检测脚本自动填报的剩余字节数）时直接用它；
+手填 disk（GB）按 1GB=1,000,000,000 字节换算，与文件体积的 GB 口径一致。
+页面上硬盘一律显示十进制 GB（约数），不出现 GiB 概念）
 - 亲测注记：ep02/kaggle-results.md（Kaggle T4 x2）
 verdict: 0=跑不了 1=可尝试 2=能跑 */
 var TIERS = [
@@ -244,8 +247,9 @@ if(t.name==='UD-IQ1_S') notes.push('1-bit 质量损失极大：能装下 ≠ 好
 if(t.est) notes.push('本档内存起始值是按发布方 bit 级区间推算的，属，非发布方逐档公布值。');
 if(t.name==='BF16') notes.push('GGUF 版 112.8 GB；官方 safetensors 版 113.6 GB。');
 var fileBytes = t.fileBytes || t.file*1e9; /* 有精确字节的档按字节比，其余档按 GB 口径换算比 */
-if(inp.disk*1e9 < fileBytes){
-notes.unshift('硬盘可用空间 ' + inp.disk + ' GB ＜ 文件 ' + t.file + ' GB，文件都装不下。');
+var diskB = diskBytesOf(inp); /* 有 diskBytes（脚本自动填报）时以字节为准；手填 disk（GB）按 1GB=1e9 字节换算 */
+if(diskB < fileBytes){
+notes.unshift('硬盘可用空间 ' + (inp.diskBytes!=null ? '约 ' : '') + (Math.round(diskB/1e8)/10) + ' GB ＜ 文件 ' + t.file + ' GB，文件都装不下。');
 return {v:0, path:'—', tag:'', notes:notes};
 }
 var cands=[];
@@ -277,8 +281,9 @@ return {v:best.v, path:best.path, tag:best.tag, notes:notes};
 }
 var GEN_SIZES=[7,8,14,32,35];
 function genSize(params, q){ return params * (q==='Q4'? 0.6: 1.05);}
+function diskBytesOf(inp){ return (inp.diskBytes!=null ? inp.diskBytes : inp.disk*1e9); }
 function genVerdict(size, inp){
-if(inp.disk < size) return 0;
+if(diskBytesOf(inp) < size*1e9) return 0;
 if(inp.unified){
 if(inp.ram>=size+5) return 2;
 if(inp.ram>=size+2) return 1;
@@ -318,11 +323,13 @@ if(inp.purpose==='long') sub+=' 长文用途提醒：以上判定已按长上下
 return {main:parts.join('；') + '。', sub:sub};
 }
 /* ===== 预填解析（纯函数，无 DOM 依赖，可独立自检） =====
-来源优先级：URL 参数（?ram=32&vram=16&disk=200&unified=1）＞ 检测脚本写入的
-window.PREFILL（baked）。缺失或非法的项返回 null，表示不预填、保持页面默认。 */
+来源优先级：URL 参数（?ram=32&vram=16&disk=200&unified=1 或 ?diskbytes=28735222048）
+＞ 检测脚本写入的 window.PREFILL（baked）。disk 与 diskbytes 并存：有 diskbytes 时
+以字节为准做空间比较，disk 只用来显示；缺失或非法的项返回 null，表示不预填、保持页面默认。 */
 function clampNum(v, lo, hi){ v=parseFloat(v); if(!isFinite(v)) return null; return Math.min(hi, Math.max(lo, Math.round(v))); }
+function clampBytes(v){ v=parseFloat(v); if(!isFinite(v)) return null; return Math.min(2000000000000, Math.max(0, Math.floor(v))); }
 function parsePrefill(search, baked){
-var out={ram:null, vram:null, disk:null, unified:null};
+var out={ram:null, vram:null, disk:null, diskBytes:null, unified:null};
 var src={}, k;
 if(search){
 (''+search).replace(/^\?/, '').split('&').forEach(function(kv){
@@ -336,6 +343,8 @@ if(baked){ for(k in baked){ if(src[k]===undefined && baked[k]!==null && baked[k]
 if(src.ram!==undefined) out.ram=clampNum(src.ram, 4, 128);
 if(src.vram!==undefined) out.vram=clampNum(src.vram, 0, 48);
 if(src.disk!==undefined) out.disk=clampNum(src.disk, 10, 2000);
+var db = src.diskbytes!==undefined ? src.diskbytes : src.diskBytes;
+if(db!==undefined) out.diskBytes=clampBytes(db);
 if(src.unified!==undefined) out.unified=(''+src.unified==='1' || ''+src.unified==='true');
 return out;
 }
@@ -352,6 +361,7 @@ return {
 ram: parseFloat($('ram').value)||0,
 vram: $('unified').checked? 0: (parseFloat($('vram').value)||0),
 disk: parseFloat($('disk').value)||0,
+diskBytes: (window.__diskBytes!=null ? window.__diskBytes : null),
 unified: $('unified').checked,
 purpose: document.querySelector('input[name=purpose]:checked').value
 };
@@ -366,7 +376,7 @@ var h = headline(inp, trs, genQ4);
 $('headline').textContent = h.main;
 $('subline').textContent = h.sub;
 var dw = $('diskwarn');
-if(inp.disk < 21.3){ dw.style.display='block'; dw.textContent='提醒：硬盘可用空间连最小档（IQ1_S，21.3 GB）的文件都装不下，先清空间或换盘。';}
+if(diskBytesOf(inp) < 21.3e9){ dw.style.display='block'; dw.textContent='提醒：硬盘可用空间连最小档（IQ1_S，21.3 GB）的文件都装不下，先清空间或换盘。';}
 else dw.style.display='none';
 
 $('tiers').innerHTML = trs.map(function(x){
@@ -397,6 +407,9 @@ var r=$(rangeId), n=$(numId);
 r.addEventListener('input', function(){ n.value=r.value; render();});
 n.addEventListener('input', function(){ if(n.value!==''){ r.value=n.value;} render();});
 }
+/* 手动改硬盘输入后，放弃脚本传来的精确字节数，改按手填 GB 算 */
+$('disk').addEventListener('input', function(){ window.__diskBytes=null; $('disk-note').style.display='none'; });
+$('disk-num').addEventListener('input', function(){ window.__diskBytes=null; $('disk-note').style.display='none'; });
 bindPair('ram','ram-num'); bindPair('vram','vram-num'); bindPair('disk','disk-num');
 $('unified').addEventListener('change', render);
 document.querySelectorAll('input[name=purpose]').forEach(function(el){
@@ -418,6 +431,16 @@ r.value=Math.min(val, parseFloat(r.max));
 setPair('ram','ram-num', pf.ram);
 setPair('vram','vram-num', pf.vram);
 setPair('disk','disk-num', pf.disk);
+if(pf.diskBytes!==null && pf.diskBytes!==undefined){
+  /* 脚本自动填报：空间比较用精确字节数，显示换算成十进制 GB 约数 */
+  window.__diskBytes = pf.diskBytes;
+  var gb = Math.round(pf.diskBytes/1e8)/10;
+  $('disk-num').value = gb;
+  $('disk').value = Math.min(gb, parseFloat($('disk').max));
+  var dn = $('disk-note');
+  dn.style.display='block';
+  dn.textContent='检测脚本读到可用空间约 ' + gb + ' GB（已按精确字节判定）。';
+}
 if(pf.unified!==null) $('unified').checked=pf.unified;
 })();
 render();
