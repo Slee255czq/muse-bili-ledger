@@ -66,6 +66,8 @@
   li{margin:5px 0;}
   .q-item{margin:10px 0; font-size:14.5px;}
   .q-item b{font-size:15px;}
+  .autofill{border:1.5px dashed var(--blue);}
+  code{background:#F3EBD9; padding:0 5px; border-radius:4px; font-size:13px; white-space:nowrap;}
   footer{margin-top:34px; padding-top:14px; border-top:1px solid var(--line); font-size:12.5px; color:var(--sub); text-align:center;}
 </style>
 </head>
@@ -79,6 +81,12 @@
   <div><span class="badge b-test">亲测</span>我们在 Kaggle（双 T4）上真跑出来的结果，有日志。</div>
   <div><span class="badge b-doc">资料</span>发布方（Unsloth）公布的口径，我们核对过原文，但没在家用机上实跑。</div>
   <div><span class="badge b-est">估算</span>按公式推算的数，<b>不是实测</b>，只用来定大致档位。</div>
+</div>
+
+<div class="card autofill">
+  <h3 style="margin-top:0;">不想手填？让检测脚本帮您读</h3>
+  <p style="font-size:14px;">先说清为什么本页不能自己读：网页在浏览器里被关在一个「沙箱」里，看不到您电脑的真实内存、显存和硬盘——这是浏览器的安全规矩，所有网页都一样，不是我们偷懒。</p>
+  <p style="font-size:14px; margin-top:6px;">想要自动读配置，就用配套的检测脚本：它和本页在账本仓的同一文件夹（<code>ep02/tool/</code>）里，文件名 <code>detect.py</code>（通用）和 <code>detect.ps1</code>（Windows 专用）。把脚本和本页下载到同一个文件夹，在您自己电脑上运行它——它只读本机配置，不联网、不上传，读完会自动打开一份<b>已经填好您配置</b>的本页；个别项读不到它会明说，您再手填那一项就行。运行方法见同文件夹的 README「自动检测」一节。</p>
 </div>
 
 <div class="card">
@@ -306,6 +314,28 @@ if(inp.purpose==='code') sub+=' 写代码用途提醒：低比特质量下降更
 if(inp.purpose==='long') sub+=' 长文用途提醒：以上判定已按长上下文收紧，KV 缓存的余量别省。';
 return {main:parts.join('；') + '。', sub:sub};
 }
+/* ===== 预填解析（纯函数，无 DOM 依赖，可独立自检） =====
+来源优先级：URL 参数（?ram=32&vram=16&disk=200&unified=1）＞ 检测脚本写入的
+window.PREFILL（baked）。缺失或非法的项返回 null，表示不预填、保持页面默认。 */
+function clampNum(v, lo, hi){ v=parseFloat(v); if(!isFinite(v)) return null; return Math.min(hi, Math.max(lo, Math.round(v))); }
+function parsePrefill(search, baked){
+var out={ram:null, vram:null, disk:null, unified:null};
+var src={}, k;
+if(search){
+(''+search).replace(/^\?/, '').split('&').forEach(function(kv){
+var i=kv.indexOf('='); if(i<0) return;
+var key, val;
+try{ key=decodeURIComponent(kv.slice(0,i)); val=decodeURIComponent(kv.slice(i+1)); }catch(e){ return; }
+src[key]=val;
+});
+}
+if(baked){ for(k in baked){ if(src[k]===undefined && baked[k]!==null && baked[k]!==undefined) src[k]=baked[k]; } }
+if(src.ram!==undefined) out.ram=clampNum(src.ram, 4, 128);
+if(src.vram!==undefined) out.vram=clampNum(src.vram, 0, 48);
+if(src.disk!==undefined) out.disk=clampNum(src.disk, 10, 2000);
+if(src.unified!==undefined) out.unified=(''+src.unified==='1' || ''+src.unified==='true');
+return out;
+}
 </script>
 
 <script>
@@ -373,6 +403,20 @@ el.closest('label').classList.add('on');
 render();
 });
 });
+/* 预填：URL 参数优先，其次检测脚本生成的 window.PREFILL；都没有就保持默认，行为不变 */
+(function(){
+var pf = parsePrefill(window.location.search, window.PREFILL);
+function setPair(rangeId, numId, val){
+if(val===null) return;
+var r=$(rangeId);
+$(numId).value=val;
+r.value=Math.min(val, parseFloat(r.max));
+}
+setPair('ram','ram-num', pf.ram);
+setPair('vram','vram-num', pf.vram);
+setPair('disk','disk-num', pf.disk);
+if(pf.unified!==null) $('unified').checked=pf.unified;
+})();
 render();
 </script>
 </body>
