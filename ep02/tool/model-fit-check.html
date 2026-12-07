@@ -106,8 +106,8 @@
   </div>
   <div class="hint" id="unified-hint" style="display:none;">已按统一内存合并计算：只看内存总量，显存输入已停用。</div>
   <div class="ctl">
-    <label>硬盘可用空间 <span><input type="number" id="disk-num" min="10" max="2000" step="10" value="100"> GB</span></label>
-    <input type="range" id="disk" min="10" max="1000" step="10" value="100">
+    <label>硬盘可用空间 <span><input type="number" id="disk-num" min="10" max="2000" step="1" value="100"> GB</span></label>
+    <input type="range" id="disk" min="10" max="1000" step="1" value="100">
     <div class="hint">模型文件先得装得下硬盘，才谈得上跑。建议 SSD：混合方案要频繁从硬盘读数据。</div>
   </div>
   <div class="ctl">
@@ -154,7 +154,7 @@
       </ul>
     </div>
   </div>
-  <p style="font-size:14px; margin-top:10px;"><span class="badge b-test">亲测</span>我们走的是另一条路——显存全量加载：单张 16 GB 级显卡（可用 15,360 MiB）装 IQ3_XXS 时，权重缓冲要 15,669.95 MiB，<b>差约 310 MB 装不下</b>；换双卡切分才跑通。所以「18G 能跑」在显存这条路上不成立，在内存＋SSD 那条路上按发布方条件成立——别把两条路混成一句。</p>
+  <p style="font-size:14px; margin-top:10px;"><span class="badge b-test">亲测</span>我们走的是另一条路——显存全量加载：单张 16 GB 级显卡（可用 15,360 MiB）装 IQ3_XXS 时，权重缓冲要 15,669.95 MiB，<b>差约 310 MiB 装不下</b>；换双卡切分才跑通。所以「18G 能跑」在显存这条路上不成立，在内存＋SSD 那条路上按发布方条件成立——别把两条路混成一句。</p>
 </div>
 
 <h2>通用模型对照表</h2>
@@ -205,15 +205,17 @@
 /* ===== 纯判定逻辑（无 DOM 依赖，可独立自检） =====
 数据出处：
 - file / ramReq / vramReq / a8..a32 判定列：verify-lab/b9-table/qwen4-config-table.md
-（file 为 HF 逐文件实测求和；ramReq 为 Unsloth 口径起始值，engram 留 SSD＋短上下文；
-vramReq 为 engram 在 CPU 时的主体显存需求；a8/a16/a24/a32 为判定表四档结论）
+（file 为 HF 逐文件实测求和的 GB 口径；fileBytes 为亲测的两档精确字节数（其余档无精确字节，
+仅用 GB 口径比较，见代码注释）；ramReq 为 Unsloth 口径起始值，engram 留 SSD＋短上下文；
+vramReq 为 engram 在 CPU 时的主体显存需求；a8/a16/a24/a32 为判定表四档结论；
+空间比较一律按字节算：用户输入 GB × 1,000,000,000，与文件体积的 GB 口径一致）
 - 亲测注记：ep02/kaggle-results.md（Kaggle T4 x2）
 verdict: 0=跑不了 1=可尝试 2=能跑 */
 var TIERS = [
 {name:'UD-IQ1_S', bit:'1-bit', file:21.3, ramReq:9.8, vramReq:10, a8:0,a16:1,a24:2,a32:2},
-{name:'UD-IQ2_XXS',bit:'2-bit', file:23.4, ramReq:11.9, vramReq:12, a8:0,a16:1,a24:2,a32:2, tested:true},
+{name:'UD-IQ2_XXS',bit:'2-bit', file:23.4, fileBytes:23396782368, ramReq:11.9, vramReq:12, a8:0,a16:1,a24:2,a32:2, tested:true},
 {name:'UD-IQ2_M', bit:'2-bit 大', file:26.6, ramReq:16.2, vramReq:15, a8:0,a16:0,a24:2,a32:2},
-{name:'UD-IQ3_XXS',bit:'3-bit', file:28.7, ramReq:17.2, vramReq:17, a8:0,a16:0,a24:2,a32:2, tested:true},
+{name:'UD-IQ3_XXS',bit:'3-bit', file:28.7, fileBytes:28735222048, ramReq:17.2, vramReq:17, a8:0,a16:0,a24:2,a32:2, tested:true},
 {name:'UD-IQ4_XS', bit:'4-bit', file:32.0, ramReq:20.5, vramReq:20, a8:0,a16:0,a24:2,a32:2},
 {name:'UD-Q4_K_M', bit:'4-bit', file:35.2, ramReq:23.7, vramReq:24, a8:0,a16:0,a24:1,a32:2, est:true},
 {name:'UD-Q4_K_XL',bit:'4-bit 大', file:36.2, ramReq:24.7, vramReq:25, a8:0,a16:0,a24:0,a32:2},
@@ -241,7 +243,8 @@ var notes=[];
 if(t.name==='UD-IQ1_S') notes.push('1-bit 质量损失极大：能装下 ≠ 好用。');
 if(t.est) notes.push('本档内存起始值是按发布方 bit 级区间推算的，属，非发布方逐档公布值。');
 if(t.name==='BF16') notes.push('GGUF 版 112.8 GB；官方 safetensors 版 113.6 GB。');
-if(inp.disk < t.file){
+var fileBytes = t.fileBytes || t.file*1e9; /* 有精确字节的档按字节比，其余档按 GB 口径换算比 */
+if(inp.disk*1e9 < fileBytes){
 notes.unshift('硬盘可用空间 ' + inp.disk + ' GB ＜ 文件 ' + t.file + ' GB，文件都装不下。');
 return {v:0, path:'—', tag:'', notes:notes};
 }
@@ -262,7 +265,7 @@ best={v:1, path:best.path, tag:best.tag, pri:best.pri};
 notes.push('长文用途收紧：本档判定口径是短上下文，上下文拉长后 KV 缓存明显变大，降为「可尝试」，请留足余量或降一档。');
 }
 if(t.name==='UD-IQ3_XXS' &&!inp.unified && inp.vram>0 && inp.vram<17.2){
-notes.push('单张 16 GB 级显卡（可用显存 15,360 MiB）装不下这一档：权重缓冲需 15,669.95 MiB，差约 310 MB，KV 挪去内存也救不了；双卡切分实测可跑，生成 26.3 tok/s（-n 200）/ 8.2 tok/s（-n 1024）。');
+notes.push('单张 16 GB 级显卡（可用显存 15,360 MiB）装不下这一档：权重缓冲需 15,669.95 MiB，差约 310 MiB，KV 挪去内存也救不了；双卡切分实测可跑，生成 26.3 tok/s（-n 200）/ 8.2 tok/s（-n 1024）。');
 }
 if(t.name==='UD-IQ3_XXS'){
 notes.push('双卡切分时两卡显存峰值约 7,865 / 8,783 MiB，回答在 -n 1024 下完整。');
